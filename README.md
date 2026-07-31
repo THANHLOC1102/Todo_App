@@ -5,16 +5,6 @@
 - `frontend/` — React + Vite + TailwindCSS
 
 ## Chạy dự án
-### Backend
-\`\`\`bash
-cd backend
-npm install
+cd TodoApp        # đứng ở gốc, ngang hàng backend/frontend, nơi có package.json mới
+npm install        # chỉ cài concurrently cho root
 npm run dev
-\`\`\`
-
-### Frontend
-\`\`\`bash
-cd frontend
-npm install
-npm run dev
-\`\`\`
