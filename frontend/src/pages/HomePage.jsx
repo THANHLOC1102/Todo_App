@@ -11,7 +11,7 @@ import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import api from "@/lib/axios";
 import { visibleTaskLimit } from "@/lib/data";
-
+import { TASK_STATUS } from "@shared/constants";
 const VIEW_LABEL = {
   home: "Trang chủ",
   starred: "Quan trọng",
@@ -114,9 +114,9 @@ const HomePage = () => {
   const filteredTasks = taskBuffer.filter((task) => {
     switch (filter) {
       case "active":
-        return task.status === "active";
+        return task.status === TASK_STATUS.ACTIVE;
       case "completed":
-        return task.status === "complete";
+        return task.status === TASK_STATUS.COMPLETE;
       default:
         return true;
     }

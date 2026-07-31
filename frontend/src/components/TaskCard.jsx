@@ -17,7 +17,7 @@ import api from "@/lib/axios";
 import { toast } from "sonner";
 import { useState } from "react";
 import { priorityOptions } from "@/lib/data";
-
+import { TASK_STATUS } from "@shared/constants";
 const PRIORITY_ORDER = ["low", "medium", "high"];
 
 const TaskCard = ({ task, index, handleTaskChanged }) => {
@@ -57,15 +57,15 @@ const TaskCard = ({ task, index, handleTaskChanged }) => {
 
   const toggleTaskCompleteButton = async () => {
     try {
-      if (task.status === "active") {
+      if (task.status === TASK_STATUS.ACTIVE) {
         await api.put(`/tasks/${task._id}`, {
-          status: "complete",
+          status: TASK_STATUS.COMPLETE,
           completedAt: new Date().toISOString(),
         });
         toast.success(`Nhiệm vụ ${task.title} đã hoàn thành`);
       } else {
         await api.put(`/tasks/${task._id}`, {
-          status: "active",
+          status: TASK_STATUS.ACTIVE,
           completedAt: null,
         });
         toast.success(`Nhiệm vụ ${task.title} đã được mở lại`);
@@ -144,7 +144,7 @@ const TaskCard = ({ task, index, handleTaskChanged }) => {
     <Card
       className={cn(
         "p-4 bg-gradient-card border-0 shadow-custom-md hover:shadow-custom-lg transition-all duration-200 animate-fade-in group",
-        task.status === "complete" && "opacity-75",
+        task.status === TASK_STATUS.COMPLETE && "opacity-75",
       )}
     >
       <div className="flex items-center gap-3">
@@ -169,13 +169,13 @@ const TaskCard = ({ task, index, handleTaskChanged }) => {
           size="icon"
           className={cn(
             "flex-shrink-0 size-8 rounded-full transition-all duration-200",
-            task.status === "complete"
+            task.status === TASK_STATUS.COMPLETE
               ? "text-success hover:text-success/80"
               : "text-muted-foreground hover:text-primary",
           )}
           onClick={toggleTaskCompleteButton}
         >
-          {task.status === "complete" ? (
+          {task.status === TASK_STATUS.COMPLETE ? (
             <CheckCircle2 className="size-5" />
           ) : (
             <Circle className="size-5" />

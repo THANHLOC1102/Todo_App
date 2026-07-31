@@ -1,5 +1,5 @@
 import mongoose from "mongoose";
-
+import { TASK_STATUS, TASK_PRIORITY, DEFAULT_STATUS, DEFAULT_PRIORITY } from "../../../shared/constants.js";
 const taskSchema = new mongoose.Schema(
     {
         title:{
@@ -9,8 +9,8 @@ const taskSchema = new mongoose.Schema(
         },
         status: {
             type: String,
-            enum : ["active", "complete"],
-            default : "active",
+            enum : Object.values(TASK_STATUS),
+            default : DEFAULT_STATUS,
         },
         completedAt: {
             type: Date,
@@ -22,9 +22,9 @@ const taskSchema = new mongoose.Schema(
         },
         priority: {
             type: String,
-            enum: ["low", "medium", "high"],
-            default: "medium"
-        },
+            enum: Object.values(TASK_PRIORITY),
+            default: DEFAULT_PRIORITY
+        },  
         isStarred: {
             type: Boolean,
             default: false

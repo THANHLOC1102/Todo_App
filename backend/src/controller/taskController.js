@@ -1,5 +1,6 @@
 import mongoose from "mongoose";
 import Task from "../model/Task.js";
+import { TASK_STATUS, TASK_PRIORITY, DEFAULT_PRIORITY } from "../../../shared/constants.js";
 
 // Trọng số dùng để sắp xếp: có hạn chót > ưu tiên cao > trung bình > thấp
 const PRIORITY_WEIGHT = { high: 0, medium: 1, low: 2 };
@@ -69,8 +70,8 @@ export const getAllTasks = async (req, res) => {
           priorityWeight: {
             $switch: {
               branches: [
-                { case: { $eq: ["$priority", "high"] }, then: 0 },
-                { case: { $eq: ["$priority", "low"] }, then: 2 },
+                { case: { $eq: ["$priority", TASK_PRIORITY.HIGH] }, then: 0 },
+                { case: { $eq: ["$priority", TASK_PRIORITY.LOW] }, then: 2 },
               ],
               default: 1, // medium hoặc task nhập bình thường (không đổi priority)
             },
@@ -91,8 +92,8 @@ export const getAllTasks = async (req, res) => {
               },
             },
           ],
-          activeCount: [{ $match: { status: "active" } }, { $count: "count" }],
-          completeCount: [{ $match: { status: "complete" } }, { $count: "count" }],
+          activeCount: [{ $match: { status: TASK_STATUS.ACTIVE } }, { $count: "count" }],
+          completeCount: [{ $match: { status: TASK_STATUS.COMPLETE } }, { $count: "count" }],
         },
       },
     ]);
@@ -130,7 +131,7 @@ export const createTask = async (req, res) => {
     const { title, priority, dueDate, listId } = req.body;
     const task = new Task({
       title,
-      priority: priority || "medium",
+      priority: priority || DEFAULT_PRIORITY,
       dueDate: dueDate || null,
       listId: listId || null,
       order: Date.now(), // task mới luôn có order lớn nhất -> nằm đầu tier của nó
