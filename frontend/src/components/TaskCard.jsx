@@ -1,6 +1,8 @@
 import { cn, getDueDateStatus } from "@/lib/utils";
 import { Card } from "./ui/card";
 import { Button, Input } from "@base-ui/react";
+import { Command, CommandGroup, CommandItem, CommandList } from "./ui/command";
+import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover";
 import {
   Calendar,
   CheckCircle2,
@@ -12,6 +14,8 @@ import {
   ChevronRight,
   Plus,
   X,
+  Tag as TagIcon,
+  Check,
 } from "lucide-react";
 import api from "@/lib/axios";
 import { toast } from "sonner";
@@ -20,11 +24,13 @@ import { priorityOptions } from "@/lib/data";
 import { TASK_STATUS } from "@shared/constants";
 const PRIORITY_ORDER = ["low", "medium", "high"];
 
-const TaskCard = ({ task, index, handleTaskChanged }) => {
+// allTags: toàn bộ nhãn của user (để chọn gắn vào task), truyền từ HomePage.jsx xuống
+const TaskCard = ({ task, index, handleTaskChanged, allTags = [] }) => {
   const [isEditing, setIsEditing] = useState(false);
   const [updateTaskTitle, setUpdateTaskTitle] = useState(task.title || "");
   const [showSubtasks, setShowSubtasks] = useState(false);
   const [newSubtask, setNewSubtask] = useState("");
+  const [tagPickerOpen, setTagPickerOpen] = useState(false);
 
   const handleKeyPress = (event) => {
     if (event.key === "Enter") {
@@ -77,7 +83,6 @@ const TaskCard = ({ task, index, handleTaskChanged }) => {
     }
   };
 
-  // Đánh dấu / bỏ đánh dấu task quan trọng
   const toggleStar = async () => {
     try {
       await api.put(`/tasks/${task._id}`, { isStarred: !task.isStarred });
@@ -88,7 +93,6 @@ const TaskCard = ({ task, index, handleTaskChanged }) => {
     }
   };
 
-  // Bấm vào badge priority để chuyển vòng: low -> medium -> high -> low
   const cyclePriority = async () => {
     const currentIndex = PRIORITY_ORDER.indexOf(task.priority || "medium");
     const nextPriority =
@@ -102,37 +106,61 @@ const TaskCard = ({ task, index, handleTaskChanged }) => {
     }
   };
 
-  // --- Subtask (checklist con) ---
+  // --- Subtask: nay là collection riêng, mỗi thao tác gọi API riêng thay vì gửi cả mảng ---
   const subtasks = task.subtasks || [];
-  const completedSubtasks = subtasks.filter((s) => s.completed).length;
+  const completedSubtasks = subtasks.filter((s) => s.isDone).length;
 
-  const persistSubtasks = async (nextSubtasks) => {
+  const addSubtask = async () => {
+    if (!newSubtask.trim()) return;
     try {
-      await api.put(`/tasks/${task._id}`, { subtasks: nextSubtasks });
+      await api.post(`/tasks/${task._id}/subtasks`, {
+        title: newSubtask.trim(),
+      });
+      setNewSubtask("");
       handleTaskChanged();
     } catch (error) {
-      console.error("Lỗi xảy ra khi cập nhật subtask", error);
-      toast.error("Lỗi xảy ra khi cập nhật subtask");
+      console.error("Lỗi xảy ra khi thêm việc con", error);
+      toast.error("Lỗi xảy ra khi thêm việc con");
     }
   };
 
-  const addSubtask = () => {
-    if (!newSubtask.trim()) return;
-    const next = [...subtasks, { title: newSubtask.trim(), completed: false }];
-    setNewSubtask("");
-    persistSubtasks(next);
+  const toggleSubtask = async (subtask) => {
+    try {
+      await api.patch(`/tasks/${task._id}/subtasks/${subtask._id}`, {
+        isDone: !subtask.isDone,
+      });
+      handleTaskChanged();
+    } catch (error) {
+      console.error("Lỗi xảy ra khi cập nhật việc con", error);
+      toast.error("Lỗi xảy ra khi cập nhật việc con");
+    }
   };
 
-  const toggleSubtask = (idx) => {
-    const next = subtasks.map((s, i) =>
-      i === idx ? { ...s, completed: !s.completed } : s,
-    );
-    persistSubtasks(next);
+  const removeSubtask = async (subtask) => {
+    try {
+      await api.delete(`/tasks/${task._id}/subtasks/${subtask._id}`);
+      handleTaskChanged();
+    } catch (error) {
+      console.error("Lỗi xảy ra khi xóa việc con", error);
+      toast.error("Lỗi xảy ra khi xóa việc con");
+    }
   };
 
-  const removeSubtask = (idx) => {
-    const next = subtasks.filter((_, i) => i !== idx);
-    persistSubtasks(next);
+  // --- Nhãn (tag) gắn cho task: quan hệ nhiều-nhiều qua TaskTags ---
+  const taskTags = task.tags || [];
+
+  const toggleTag = async (tagId) => {
+    const currentIds = taskTags.map((t) => t._id);
+    const nextIds = currentIds.includes(tagId)
+      ? currentIds.filter((id) => id !== tagId)
+      : [...currentIds, tagId];
+    try {
+      await api.put(`/tasks/${task._id}/tags`, { tagIds: nextIds });
+      handleTaskChanged();
+    } catch (error) {
+      console.error("Lỗi xảy ra khi gắn nhãn", error);
+      toast.error("Lỗi xảy ra khi gắn nhãn");
+    }
   };
 
   const priorityMeta =
@@ -210,7 +238,7 @@ const TaskCard = ({ task, index, handleTaskChanged }) => {
             </p>
           )}
 
-          {/* hàng badge: priority + hạn chót + ngày tạo */}
+          {/* hàng badge: priority + hạn chót + danh sách + nhãn + ngày tạo */}
           <div className="flex flex-wrap items-center gap-2 mt-1.5">
             <button
               type="button"
@@ -241,6 +269,71 @@ const TaskCard = ({ task, index, handleTaskChanged }) => {
               </span>
             )}
 
+            {/* Nhãn đã gắn */}
+            {taskTags.map((tag) => (
+              <span
+                key={tag._id}
+                className="px-2 py-0.5 rounded-full text-xs font-medium border"
+                style={{
+                  backgroundColor: `${tag.color}20`,
+                  borderColor: `${tag.color}55`,
+                  color: tag.color,
+                }}
+              >
+                {tag.name}
+              </span>
+            ))}
+
+            {/* Nút mở popover chọn/gắn nhãn */}
+            <Popover open={tagPickerOpen} onOpenChange={setTagPickerOpen}>
+              <PopoverTrigger asChild>
+                <button
+                  type="button"
+                  className="flex items-center gap-1 px-1.5 py-0.5 rounded-full text-xs text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+                  title="Gắn nhãn"
+                >
+                  <TagIcon className="size-3" />
+                </button>
+              </PopoverTrigger>
+              <PopoverContent className="w-[200px] p-0">
+                <Command>
+                  <CommandList>
+                    <CommandGroup>
+                      {allTags.length === 0 && (
+                        <div className="px-3 py-2 text-xs text-muted-foreground">
+                          Bạn chưa có nhãn nào. Tạo nhãn ở ô thêm nhiệm vụ.
+                        </div>
+                      )}
+                      {allTags.map((tag) => {
+                        const selected = taskTags.some(
+                          (t) => t._id === tag._id,
+                        );
+                        return (
+                          <CommandItem
+                            key={tag._id}
+                            value={tag.name}
+                            onSelect={() => toggleTag(tag._id)}
+                          >
+                            <span
+                              className="inline-block size-2.5 rounded-full mr-1.5"
+                              style={{ backgroundColor: tag.color }}
+                            />
+                            {tag.name}
+                            <Check
+                              className={cn(
+                                "ml-auto",
+                                selected ? "opacity-100" : "opacity-0",
+                              )}
+                            />
+                          </CommandItem>
+                        );
+                      })}
+                    </CommandGroup>
+                  </CommandList>
+                </Command>
+              </PopoverContent>
+            </Popover>
+
             <span className="text-xs text-muted-foreground">
               Tạo {new Date(task.createdAt).toLocaleDateString()}
             </span>
@@ -266,7 +359,7 @@ const TaskCard = ({ task, index, handleTaskChanged }) => {
               <div
                 className="h-full bg-success transition-all duration-300"
                 style={{
-                  width: `${(completedSubtasks / subtasks.length) * 100}%`,
+                  width: `${task.subtaskProgress ?? (completedSubtasks / subtasks.length) * 100}%`,
                 }}
               />
             </div>
@@ -302,17 +395,17 @@ const TaskCard = ({ task, index, handleTaskChanged }) => {
       {/* checklist con */}
       {showSubtasks && (
         <div className="pl-11 mt-3 space-y-2 border-t border-border/50 pt-3">
-          {subtasks.map((sub, idx) => (
-            <div key={idx} className="flex items-center gap-2 group/sub">
+          {subtasks.map((sub) => (
+            <div key={sub._id} className="flex items-center gap-2 group/sub">
               <button
                 type="button"
-                onClick={() => toggleSubtask(idx)}
+                onClick={() => toggleSubtask(sub)}
                 className={cn(
                   "flex-shrink-0",
-                  sub.completed ? "text-success" : "text-muted-foreground",
+                  sub.isDone ? "text-success" : "text-muted-foreground",
                 )}
               >
-                {sub.completed ? (
+                {sub.isDone ? (
                   <CheckCircle2 className="size-4" />
                 ) : (
                   <Circle className="size-4" />
@@ -321,14 +414,14 @@ const TaskCard = ({ task, index, handleTaskChanged }) => {
               <span
                 className={cn(
                   "text-sm flex-1",
-                  sub.completed && "line-through text-muted-foreground",
+                  sub.isDone && "line-through text-muted-foreground",
                 )}
               >
                 {sub.title}
               </span>
               <button
                 type="button"
-                onClick={() => removeSubtask(idx)}
+                onClick={() => removeSubtask(sub)}
                 className="opacity-0 group-hover/sub:opacity-100 text-muted-foreground hover:text-destructive transition-opacity"
               >
                 <X className="size-3.5" />

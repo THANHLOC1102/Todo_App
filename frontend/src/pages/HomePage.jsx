@@ -26,12 +26,14 @@ const HomePage = () => {
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
 
-  // Sidebar: đang xem Trang chủ / Quan trọng / 1 Danh sách cụ thể
+  // Sidebar: đang xem Trang chủ / Quan trọng / 1 Danh sách cụ thể / 1 Nhãn cụ thể
   const [activeView, setActiveView] = useState({ type: "home" });
   const [lists, setLists] = useState([]);
+  const [tags, setTags] = useState([]); // MỚI: toàn bộ nhãn của user hiện tại
 
   useEffect(() => {
     fetchLists();
+    fetchTags();
   }, []);
 
   useEffect(() => {
@@ -53,11 +55,23 @@ const HomePage = () => {
     }
   };
 
+  // MỚI: lấy toàn bộ nhãn của user hiện tại
+  const fetchTags = async () => {
+    try {
+      const res = await api.get("/tags");
+      setTags(res.data);
+    } catch (error) {
+      console.error("Lỗi xảy ra khi truy xuất nhãn:", error);
+      toast.error("Lỗi xảy ra khi truy xuất nhãn.");
+    }
+  };
+
   const fetchTasks = async () => {
     try {
       const params = { filter: dateQuery, search };
       if (activeView.type === "starred") params.starred = "true";
       if (activeView.type === "list") params.listId = activeView.listId;
+      if (activeView.type === "tag") params.tagId = activeView.tagId;
 
       const res = await api.get("/tasks", { params });
       setTaskBuffer(res.data.tasks);
@@ -91,6 +105,18 @@ const HomePage = () => {
     } catch (error) {
       console.error("Lỗi xảy ra khi tạo danh sách mới:", error);
       toast.error("Lỗi xảy ra khi tạo danh sách mới.");
+    }
+  };
+
+  // MỚI: tạo nhãn mới
+  const handleAddTag = async (name) => {
+    try {
+      const res = await api.post("/tags", { name });
+      setTags((prev) => [...prev, res.data]);
+      toast.success(`Đã tạo nhãn "${res.data.name}"`);
+    } catch (error) {
+      console.error("Lỗi xảy ra khi tạo nhãn mới:", error);
+      toast.error("Lỗi xảy ra khi tạo nhãn mới.");
     }
   };
 
@@ -134,16 +160,20 @@ const HomePage = () => {
   const totalPages = Math.ceil(filteredTasks.length / visibleTaskLimit);
 
   const activeViewLabel =
-    activeView.type === "list" ? activeView.name : VIEW_LABEL[activeView.type];
+    activeView.type === "list" || activeView.type === "tag"
+      ? activeView.name
+      : VIEW_LABEL[activeView.type];
 
   return (
     <div className="flex w-full h-screen overflow-hidden bg-background transition-colors duration-300">
-      {/* Sidebar lọc: Trang chủ / Quan trọng / Danh sách */}
+      {/* Sidebar lọc: Trang chủ / Quan trọng / Danh sách / Nhãn */}
       <Sidebar
         activeView={activeView}
         onSelectView={setActiveView}
         lists={lists}
         onAddList={handleAddList}
+        tags={tags}
+        onAddTag={handleAddTag}
       />
 
       <div className="relative flex-1 h-full overflow-hidden">
@@ -201,6 +231,7 @@ const HomePage = () => {
               filteredTasks={visibleTasks}
               filter={filter}
               handleTaskChanged={handleTaskChanged}
+              allTags={tags}
             />
           </div>
 
