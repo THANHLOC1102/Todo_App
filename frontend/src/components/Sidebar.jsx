@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { Home, Star, ListTodo, Plus, X } from "lucide-react";
+import { Home, Star, ListTodo, Plus, X, Tag as TagIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-const NavButton = ({ active, icon: Icon, label, onClick, count }) => (
+const NavButton = ({ active, icon: Icon, label, onClick, count, dotColor }) => (
   <button
     type="button"
     onClick={onClick}
@@ -13,7 +13,14 @@ const NavButton = ({ active, icon: Icon, label, onClick, count }) => (
         : "text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-foreground",
     )}
   >
-    <Icon className="size-4 flex-shrink-0" />
+    {dotColor ? (
+      <span
+        className="flex-shrink-0 rounded-full size-3"
+        style={{ backgroundColor: dotColor }}
+      />
+    ) : (
+      <Icon className="size-4 flex-shrink-0" />
+    )}
     <span className="flex-1 truncate">{label}</span>
     {typeof count === "number" && (
       <span className="text-xs text-muted-foreground">{count}</span>
@@ -21,9 +28,19 @@ const NavButton = ({ active, icon: Icon, label, onClick, count }) => (
   </button>
 );
 
-const Sidebar = ({ activeView, onSelectView, lists, onAddList }) => {
+// tags, onAddTag: MỚI - danh sách nhãn của user + callback tạo nhãn mới
+const Sidebar = ({
+  activeView,
+  onSelectView,
+  lists,
+  onAddList,
+  tags = [],
+  onAddTag,
+}) => {
   const [isAdding, setIsAdding] = useState(false);
   const [newListName, setNewListName] = useState("");
+  const [isAddingTag, setIsAddingTag] = useState(false);
+  const [newTagName, setNewTagName] = useState("");
 
   const submitNewList = () => {
     if (newListName.trim()) {
@@ -31,6 +48,14 @@ const Sidebar = ({ activeView, onSelectView, lists, onAddList }) => {
     }
     setNewListName("");
     setIsAdding(false);
+  };
+
+  const submitNewTag = () => {
+    if (newTagName.trim()) {
+      onAddTag(newTagName.trim());
+    }
+    setNewTagName("");
+    setIsAddingTag(false);
   };
 
   return (
@@ -54,7 +79,7 @@ const Sidebar = ({ activeView, onSelectView, lists, onAddList }) => {
         />
       </nav>
 
-      <div className="flex flex-col flex-1 min-h-0 gap-1">
+      <div className="flex flex-col min-h-0 gap-1">
         <div className="flex items-center justify-between px-1">
           <span className="text-xs font-semibold tracking-wide uppercase text-sidebar-foreground/50">
             Danh sách
@@ -65,7 +90,11 @@ const Sidebar = ({ activeView, onSelectView, lists, onAddList }) => {
             className="text-sidebar-foreground/50 hover:text-sidebar-foreground"
             aria-label="Thêm danh sách mới"
           >
-            {isAdding ? <X className="size-3.5" /> : <Plus className="size-3.5" />}
+            {isAdding ? (
+              <X className="size-3.5" />
+            ) : (
+              <Plus className="size-3.5" />
+            )}
           </button>
         </div>
 
@@ -86,10 +115,67 @@ const Sidebar = ({ activeView, onSelectView, lists, onAddList }) => {
           {lists.map((list) => (
             <NavButton
               key={list._id}
-              active={activeView.type === "list" && activeView.listId === list._id}
+              active={
+                activeView.type === "list" && activeView.listId === list._id
+              }
               icon={ListTodo}
               label={list.name}
-              onClick={() => onSelectView({ type: "list", listId: list._id, name: list.name })}
+              onClick={() =>
+                onSelectView({
+                  type: "list",
+                  listId: list._id,
+                  name: list.name,
+                })
+              }
+            />
+          ))}
+        </div>
+      </div>
+
+      {/* MỚI: mục Nhãn - tạo nhãn và lọc task theo nhãn */}
+      <div className="flex flex-col flex-1 min-h-0 gap-1">
+        <div className="flex items-center justify-between px-1">
+          <span className="text-xs font-semibold tracking-wide uppercase text-sidebar-foreground/50">
+            Nhãn
+          </span>
+          <button
+            type="button"
+            onClick={() => setIsAddingTag((prev) => !prev)}
+            className="text-sidebar-foreground/50 hover:text-sidebar-foreground"
+            aria-label="Thêm nhãn mới"
+          >
+            {isAddingTag ? (
+              <X className="size-3.5" />
+            ) : (
+              <Plus className="size-3.5" />
+            )}
+          </button>
+        </div>
+
+        {isAddingTag && (
+          <input
+            autoFocus
+            type="text"
+            value={newTagName}
+            onChange={(e) => setNewTagName(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && submitNewTag()}
+            onBlur={submitNewTag}
+            placeholder="Tên nhãn..."
+            className="mx-1 mb-1 h-8 rounded-md border border-sidebar-border bg-transparent px-2 text-sm text-sidebar-foreground outline-none focus-visible:border-primary"
+          />
+        )}
+
+        <div className="flex flex-col gap-1 overflow-y-auto">
+          {tags.map((tag) => (
+            <NavButton
+              key={tag._id}
+              active={activeView.type === "tag" && activeView.tagId === tag._id}
+              icon={TagIcon}
+              dotColor={tag.color}
+              label={tag.name}
+              onClick={() =>
+                onSelectView({ type: "tag", tagId: tag._id, name: tag.name })
+              }
             />
           ))}
         </div>

@@ -2,11 +2,11 @@ import List from "../model/List.js";
 
 export const getAllLists = async (req, res) => {
   try {
-    let lists = await List.find().sort({ createdAt: 1 });
+    let lists = await List.find({ userId: req.userId }).sort({ createdAt: 1 });
 
-    // Lần đầu tiên chạy app, tự tạo sẵn "Danh sách A" để người dùng có chỗ bắt đầu
+    // Lần đầu tiên user này đăng nhập, tự tạo sẵn "Danh sách A" để có chỗ bắt đầu
     if (lists.length === 0) {
-      const defaultList = await List.create({ name: "Danh sách A" });
+      const defaultList = await List.create({ userId: req.userId, name: "Danh sách A" });
       lists = [defaultList];
     }
 
@@ -23,7 +23,7 @@ export const createList = async (req, res) => {
     if (!name || !name.trim()) {
       return res.status(400).json({ message: "Tên danh sách không được để trống" });
     }
-    const newList = await List.create({ name: name.trim() });
+    const newList = await List.create({ userId: req.userId, name: name.trim() });
     res.status(201).json(newList);
   } catch (error) {
     console.error("Lỗi khi gọi createList", error);
@@ -33,7 +33,7 @@ export const createList = async (req, res) => {
 
 export const deleteList = async (req, res) => {
   try {
-    const deletedList = await List.findByIdAndDelete(req.params.id);
+    const deletedList = await List.findOneAndDelete({ _id: req.params.id, userId: req.userId });
     if (!deletedList) {
       return res.status(404).json({ message: "Danh sách không tồn tại" });
     }
